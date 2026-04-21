@@ -3,99 +3,126 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Voice Search AI</title>
+    <title>Voice Search</title>
     <style>
-        :root { --bg: #ffffff; --google-blue: #4285F4; --text: #202124; }
-        body { font-family: 'Product Sans', Arial, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
-        .search-container { text-align: center; width: 90%; max-width: 600px; }
-        #micBtn { width: 80px; height: 80px; border-radius: 50%; border: 1px solid #dfe1e5; background: white; cursor: pointer; font-size: 2rem; transition: 0.2s; box-shadow: 0 1px 6px rgba(32,33,36,.28); }
-        #micBtn.recording { border-color: #ea4335; color: #ea4335; animation: pulse 1.5s infinite; }
-        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
-        #status { margin: 20px 0; color: #70757a; font-size: 14px; }
-        #ai-overview { background: #f8f9fa; border: 1px solid #dadce0; border-radius: 8px; padding: 20px; margin-top: 30px; text-align: left; display: none; line-height: 1.6; }
-        .source { color: #1a0dab; font-size: 12px; margin-top: 10px; display: block; text-decoration: none; }
+        :root { --bg: #0b0f19; --accent: #6366f1; --card: #161b22; --text: #e6edf3; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        
+        .app-container { text-align: center; width: 90%; max-width: 500px; padding: 2rem; }
+        
+        /* The Mic Button */
+        #micBtn { width: 100px; height: 100px; border-radius: 50%; border: 2px solid #30363d; background: var(--card); color: var(--text); cursor: pointer; font-size: 2.5rem; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); outline: none; }
+        #micBtn:hover { border-color: var(--accent); box-shadow: 0 0 15px rgba(99, 102, 241, 0.3); }
+        #micBtn.recording { background: #ef4444; border-color: #ef4444; transform: scale(1.1); box-shadow: 0 0 30px rgba(239, 68, 68, 0.4); animation: pulse 1.5s infinite; }
+        
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+        
+        #status { margin-top: 1.5rem; font-size: 0.9rem; color: #8b949e; letter-spacing: 0.5px; }
+
+        /* AI Overview Result Box */
+        #ai-result { display: none; background: var(--card); border: 1px solid #30363d; border-radius: 12px; padding: 1.5rem; margin-top: 2rem; text-align: left; line-height: 1.6; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+        #ai-result h3 { font-size: 0.8rem; text-transform: uppercase; color: var(--accent); margin: 0 0 0.5rem 0; letter-spacing: 1px; }
+        #result-text { margin: 0; font-size: 1rem; color: #c9d1d9; }
+        .source-link { display: inline-block; margin-top: 1rem; font-size: 0.8rem; color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; transition: 0.2s; }
+        .source-link:hover { border-bottom-color: var(--accent); }
     </style>
 </head>
 <body>
 
-<div class="search-container">
-    <img src="https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_92x30dp.png" width="92" alt="Google">
-    <h2 style="font-weight: 400;">AI Overview Search</h2>
-    
-    <button id="micBtn">🎙️</button>
-    <p id="status">Tap the mic to ask a question</p>
+<div class="app-container">
+    <button id="micBtn" title="Tap to talk">🎙️</button>
+    <p id="status">Tap to start searching</p>
 
-    <div id="ai-overview">
-        <strong style="color: #202124;">AI Overview</strong>
-        <p id="overview-text"></p>
-        <a id="source-link" class="source" target="_blank">View Source</a>
+    <div id="ai-result">
+        <h3>AI Overview</h3>
+        <p id="result-text"></p>
+        <a id="source-url" class="source-link" target="_blank">View Details</a>
     </div>
 </div>
 
 <script>
-    const btn = document.getElementById('micBtn');
+    const micBtn = document.getElementById('micBtn');
     const status = document.getElementById('status');
-    const overviewBox = document.getElementById('ai-overview');
-    const overviewText = document.getElementById('overview-text');
-    const sourceLink = document.getElementById('source-link');
+    const resultBox = document.getElementById('ai-result');
+    const resultText = document.getElementById('result-text');
+    const sourceUrl = document.getElementById('source-url');
 
-    // Speech Recognition Setup
+    // Speech Recognition
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'en-US';
-    recognition.interimResults = false;
+    if (!SpeechRecognition) {
+        status.innerText = "Error: Browser does not support Speech Recognition.";
+    } else {
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'en-US';
+        recognition.interimResults = false;
 
-    btn.onclick = () => {
-        recognition.start();
-        btn.classList.add('recording');
-        status.innerText = "Listening...";
-    };
+        micBtn.onclick = () => {
+            if (micBtn.classList.contains('recording')) {
+                recognition.stop();
+            } else {
+                recognition.start();
+            }
+        };
 
-    recognition.onresult = async (event) => {
-        const query = event.results[0][0].transcript;
-        btn.classList.remove('recording');
-        status.innerText = `Searching for: "${query}"`;
-        
-        await fetchGoogleAIResult(query);
-    };
+        recognition.onstart = () => {
+            micBtn.classList.add('recording');
+            status.innerText = "Listening...";
+            resultBox.style.display = 'none';
+        };
 
-    async function fetchGoogleAIResult(query) {
-        // NOTE: In a real app, you would use Google Custom Search API or a Scraper.
-        // For this demo, we use a public search proxy to retrieve the "Snippet" (AI-like result).
-        try {
-            const searchUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1`;
-            
-            // Simulating the "Search and Retrieve" flow 
-            // In a production environment, you'd use a server-side scraper to get the 'AI Overview' div.
-            // Here, we'll use a public DuckDuckGo-style Instant Answer API which acts exactly like the AI Overview.
-            const response = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1`);
-            const data = await response.json();
+        recognition.onresult = async (event) => {
+            const query = event.results[0][0].transcript;
+            status.innerText = `Searching for: "${query}"`;
+            await getSearchAI(query);
+        };
 
-            const textResult = data.AbstractText || (data.RelatedTopics[0] ? data.RelatedTopics[0].Text : "I couldn't find a direct AI overview for that, but here is what I found on the web...");
-            const sourceUrl = data.AbstractURL || "#";
+        recognition.onend = () => {
+            micBtn.classList.remove('recording');
+        };
 
-            displayResult(textResult, sourceUrl);
-            speak(textResult);
+        async function getSearchAI(query) {
+            try {
+                // Using DuckDuckGo's Instant Answer API as a proxy for "AI Overviews"
+                // It provides direct synthesized answers from the web without an API key.
+                const response = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1`);
+                const data = await response.json();
 
-        } catch (err) {
-            status.innerText = "Error retrieving search results.";
-            console.error(err);
+                let answer = data.AbstractText;
+                let link = data.AbstractURL;
+
+                // Fallback if no instant answer exists
+                if (!answer && data.RelatedTopics && data.RelatedTopics.length > 0) {
+                    answer = data.RelatedTopics[0].Text;
+                    link = data.RelatedTopics[0].FirstURL;
+                }
+
+                if (answer) {
+                    showResult(answer, link);
+                    speak(answer);
+                } else {
+                    status.innerText = "No instant overview found. Try asking a question.";
+                }
+            } catch (err) {
+                status.innerText = "Search failed. Check your connection.";
+                console.error(err);
+            }
         }
-    }
 
-    function displayResult(text, url) {
-        overviewBox.style.display = 'block';
-        overviewText.innerText = text;
-        sourceLink.href = url;
-        sourceLink.innerText = "Source: " + (new URL(url).hostname || "Search Result");
-        status.innerText = "Ready";
-    }
+        function showResult(text, url) {
+            resultBox.style.display = 'block';
+            resultText.innerText = text;
+            sourceUrl.href = url || "#";
+            sourceUrl.innerText = url ? `Source: ${new URL(url).hostname}` : "No source available";
+            status.innerText = "Ready";
+        }
 
-    function speak(text) {
-        const synth = window.speechSynthesis;
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.0;
-        synth.speak(utterance);
+        function speak(text) {
+            window.speechSynthesis.cancel(); // Stop current speech
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.pitch = 1;
+            utterance.rate = 1;
+            window.speechSynthesis.speak(utterance);
+        }
     }
 </script>
 
