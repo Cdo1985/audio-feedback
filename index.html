@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Search AI</title>
+    <style>
+        :root { --bg: #ffffff; --google-blue: #4285F4; --text: #202124; }
+        body { font-family: 'Product Sans', Arial, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        .search-container { text-align: center; width: 90%; max-width: 600px; }
+        #micBtn { width: 80px; height: 80px; border-radius: 50%; border: 1px solid #dfe1e5; background: white; cursor: pointer; font-size: 2rem; transition: 0.2s; box-shadow: 0 1px 6px rgba(32,33,36,.28); }
+        #micBtn.recording { border-color: #ea4335; color: #ea4335; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        #status { margin: 20px 0; color: #70757a; font-size: 14px; }
+        #ai-overview { background: #f8f9fa; border: 1px solid #dadce0; border-radius: 8px; padding: 20px; margin-top: 30px; text-align: left; display: none; line-height: 1.6; }
+        .source { color: #1a0dab; font-size: 12px; margin-top: 10px; display: block; text-decoration: none; }
+    </style>
+</head>
+<body>
+
+<div class="search-container">
+    <img src="https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_92x30dp.png" width="92" alt="Google">
+    <h2 style="font-weight: 400;">AI Overview Search</h2>
+    
+    <button id="micBtn">🎙️</button>
+    <p id="status">Tap the mic to ask a question</p>
+
+    <div id="ai-overview">
+        <strong style="color: #202124;">AI Overview</strong>
+        <p id="overview-text"></p>
+        <a id="source-link" class="source" target="_blank">View Source</a>
+    </div>
+</div>
+
+<script>
+    const btn = document.getElementById('micBtn');
+    const status = document.getElementById('status');
+    const overviewBox = document.getElementById('ai-overview');
+    const overviewText = document.getElementById('overview-text');
+    const sourceLink = document.getElementById('source-link');
+
+    // Speech Recognition Setup
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+
+    btn.onclick = () => {
+        recognition.start();
+        btn.classList.add('recording');
+        status.innerText = "Listening...";
+    };
+
+    recognition.onresult = async (event) => {
+        const query = event.results[0][0].transcript;
+        btn.classList.remove('recording');
+        status.innerText = `Searching for: "${query}"`;
+        
+        await fetchGoogleAIResult(query);
+    };
+
+    async function fetchGoogleAIResult(query) {
+        // NOTE: In a real app, you would use Google Custom Search API or a Scraper.
+        // For this demo, we use a public search proxy to retrieve the "Snippet" (AI-like result).
+        try {
+            const searchUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1`;
+            
+            // Simulating the "Search and Retrieve" flow 
+            // In a production environment, you'd use a server-side scraper to get the 'AI Overview' div.
+            // Here, we'll use a public DuckDuckGo-style Instant Answer API which acts exactly like the AI Overview.
+            const response = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1`);
+            const data = await response.json();
+
+            const textResult = data.AbstractText || (data.RelatedTopics[0] ? data.RelatedTopics[0].Text : "I couldn't find a direct AI overview for that, but here is what I found on the web...");
+            const sourceUrl = data.AbstractURL || "#";
+
+            displayResult(textResult, sourceUrl);
+            speak(textResult);
+
+        } catch (err) {
+            status.innerText = "Error retrieving search results.";
+            console.error(err);
+        }
+    }
+
+    function displayResult(text, url) {
+        overviewBox.style.display = 'block';
+        overviewText.innerText = text;
+        sourceLink.href = url;
+        sourceLink.innerText = "Source: " + (new URL(url).hostname || "Search Result");
+        status.innerText = "Ready";
+    }
+
+    function speak(text) {
+        const synth = window.speechSynthesis;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 1.0;
+        synth.speak(utterance);
+    }
+</script>
+
+</body>
+</html>
